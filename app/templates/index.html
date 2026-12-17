@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ app_name }} · AI 股票分析提示词回测与股票筛选系统</title>
+  <meta name="author" content="{{ app_author }}">
+  <meta name="description" content="{{ app_name }}：管理提示词版本、批量生成 AI 研报、对交易信号做回测，并按提示词比较选股收益。Author: {{ app_author }} · {{ app_repo_url }}">
+  <meta name="keywords" content="A股, 股票分析, AI选股, DeepSeek, 提示词回测, 量化回测, 组合回测, FastAPI, AkShare, zhangfan">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{ app_name }} · AI 股票分析提示词回测与股票筛选系统">
+  <meta property="og:description" content="提示词版本管理 + 批量 AI 分析 + 前复权收益回测，一套本地 Web 工作台。Author: {{ app_author }}">
+  <meta property="og:url" content="{{ app_repo_url }}">
+  <link rel="stylesheet" href="/static/styles.css">
+  <!-- Chart.js 4.4.0 本地副本（MIT，来源与校验见 static/vendor/chart.js-4.4.0/SOURCE.md） -->
+  <script src="/static/vendor/chart.js-4.4.0/chart.umd.js"></script>
+</head>
+<body>
+<div id="app">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="brand">{{ app_name }}</div>
+    <nav class="page-tabs">
+      <button class="tab-btn active" data-page="lists">股票列表管理台</button>
+      <button class="tab-btn" data-page="analysis">股票批量分析台</button>
+      <button class="tab-btn" data-page="backtest">收益回测台</button>
+    </nav>
+    <div class="topbar-right">
+      <span id="ai-warning" class="ai-warning hidden" title="在项目根目录 .env 里设置 DEEPSEEK_API_KEY 后重启服务">⚠ 未配置 DEEPSEEK_API_KEY，无法批量分析</span>
+      <span id="batch-status" class="badge hidden"></span>
+      <button class="icon-btn" id="refresh-all-btn" title="刷新数据">↻</button>
+    </div>
+  </header>
+
+  <!-- PAGE 1 — 股票列表管理台 -->
+  <div id="page-lists" class="page active">
+    <div class="lists-layout">
+      <aside class="lists-sidebar">
+        <div class="sidebar-head">
+          <span class="sidebar-title">我的清单</span>
+          <button class="sm-btn accent" id="new-list-btn">+ 新建</button>
+        </div>
+        <div id="list-nav" class="list-nav">
+          <div class="list-nav-item active" data-list-id="all">
+            <span class="list-nav-name">全部股票</span>
+            <span class="list-nav-count" id="all-count">0</span>
+          </div>
+        </div>
+      </aside>
+      <div class="lists-main">
+        <div class="lists-toolbar">
+          <span class="list-current-title" id="list-current-title">全部股票</span>
+          <button class="sm-btn list-rename-btn" id="rename-list-btn" style="display:none" title="重命名清单">✎ 改名</button>
+          <span id="list-current-desc" class="muted small"></span>
+          <input class="toolbar-search" id="stock-search" placeholder="搜索代码/名称…" aria-label="搜索代码/名称">
+          <button class="btn" id="open-import-btn">📂 导入</button>
+          <button class="btn" id="export-list-btn" style="display:none">导出CSV</button>
+          <button class="sm-btn danger" id="delete-list-btn" style="display:none">删除清单</button>
+        </div>
+        <div class="lists-table-wrap">
+          <table class="data-table" id="stocks-table">
+            <thead>
+              <tr>
+                <th style="width:32px"><input type="checkbox" id="stocks-select-all"></th>
+                <th style="width:84px">代码</th>
+                <th style="width:140px">名称</th>
+                <th style="width:72px" title="最近一份已完成报告的信号">最近信号</th>
+                <th class="num" style="width:56px">评分</th>
+                <th class="num" style="width:76px" title="该报告的自动回测：交易日持有 30 天">30日</th>
+                <th style="width:84px">版本</th>
+                <th>分析时间</th>
+              </tr>
+            </thead>
+            <tbody id="stocks-tbody"></tbody>
+          </table>
+          <div id="stocks-empty" class="empty-state" style="display:none">暂无股票。点击「导入」添加股票。</div>
+          <p id="stocks-foot" class="muted small stocks-foot"></p>
+        </div>
+        <div class="bulk-bar" id="bulk-bar" style="display:none">
+          <span id="bulk-count">0 已选</span>
+          <button class="sm-btn" id="add-to-list-btn">加入清单</button>
+          <button class="sm-btn" id="analyze-selected-btn">→ 去分析</button>
+          <button class="sm-btn danger" id="remove-selected-btn">删除</button>
+          <button class="sm-btn" id="clear-sel-btn">取消选择</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 2 — 股票批量分析台 -->
+  <div id="page-analysis" class="page">
+    <div class="analysis-topbar">
+      <div class="atb-group">
+        <label class="atb-label" for="analysis-list-select">股票来源</label>
+        <select id="analysis-list-select" class="atb-select" aria-label="股票来源清单">
+          <option value="">-- 选择清单 --</option>
+        </select>
+        <span id="analysis-stock-count" class="atb-count muted" title="新股票请在「股票列表管理台」导入；那里勾选后点「去分析」可临时分析一批">未加载</span>
+      </div>
+      <div class="atb-divider"></div>
+      <div class="atb-group">
+        <label class="atb-label" for="launch-prompt">提示词版本</label>
+        <select id="launch-prompt" class="atb-select" aria-label="提示词版本"></select>
+        <label class="atb-label" for="launch-prompt-b">对照</label>
+        <select id="launch-prompt-b" class="atb-select" aria-label="对照提示词版本"></select>
+        <button class="btn" id="manage-prompts-btn">管理</button>
+      </div>
+      <div class="atb-divider"></div>
+      <div class="atb-group">
+        <label class="atb-label" for="launch-cutoff">分析截止时间</label>
+        <input type="datetime-local" id="launch-cutoff" class="atb-input" lang="zh-CN" title="分析截止（按本机时区填写）。留空为当前时间；自动回测买入价取截止日之后下一交易日开盘，避免用当日已纳入分析的收盘价。" aria-label="分析截止时间">
+      </div>
+      <div class="atb-divider"></div>
+      <button class="btn primary" id="run-batch-btn">▶ 批量分析</button>
+      <button class="btn" id="compare-batch-btn" title="同一批股票、同一截止日，两个提示词各跑一遍">对照分析</button>
+    </div>
+
+    <div class="analysis-body">
+      <div class="analysis-left">
+        <div class="card h100">
+          <div class="card-head">
+            <span class="card-head-title">待分析股票</span>
+            <div class="head-actions">
+              <button class="sm-btn" id="select-all-analysis-btn">全选</button>
+              <button class="sm-btn" id="clear-analysis-selection-btn">全不选</button>
+            </div>
+          </div>
+          <input class="compact-input" id="analysis-stock-search" placeholder="过滤代码/名称…" aria-label="过滤待分析股票">
+          <div class="analysis-stock-list" id="analysis-stock-list">
+            <div class="empty-state">请选择股票清单或导入CSV</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="analysis-right">
+        <div class="card batch-live-card">
+          <div class="card-head">
+            <span class="card-head-title">批量任务实时进度</span>
+            <div class="head-actions">
+              <select id="batch-history-select" class="batch-history-select" aria-label="查看历史批次" title="切换查看历史批次（可导出、重跑失败）">
+                <option value="">最新批次</option>
+              </select>
+              <span id="batch-live-meta" class="muted small">无运行中任务</span>
+              <button type="button" class="sm-btn danger hidden" id="batch-live-stop-btn" title="终止当前批量任务（已排队未开始的报告将被取消）">停止</button>
+              <button type="button" class="sm-btn hidden" id="batch-live-retry-btn" title="把已结束批量里失败、已取消的报告按原提示词、原截止日重跑">重跑失败</button>
+              <button class="sm-btn" id="export-last-batch-csv-btn">导出CSV</button>
+            </div>
+          </div>
+          <div class="batch-table-wrap">
+            <table class="data-table" id="batch-live-table">
+              <thead>
+                <tr><th>代码</th><th>名称</th><th>状态</th><th>信号</th><th>评分</th></tr>
+              </thead>
+              <tbody id="batch-live-body">
+                <tr><td colspan="5" class="muted center">暂无批量任务</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card report-list-card">
+          <div id="prompt-scorecard" class="prompt-scorecard" aria-label="提示词回测对照"></div>
+          <div class="card-head">
+            <span class="card-head-title">分析报告 <span class="count-badge" id="report-count">0</span></span>
+            <div class="head-actions">
+              <button class="sm-btn" id="filter-toggle-btn">☰ 筛选</button>
+              <button class="sm-btn" id="save-as-list-btn">保存为清单</button>
+              <button class="sm-btn" id="export-reports-btn">导出CSV</button>
+              <button class="sm-btn danger" id="delete-selected-reports-btn" style="display:none">删除选中(<span id="delete-sel-count">0</span>)</button>
+            </div>
+          </div>
+          <div id="report-filters" class="filter-panel" style="display:none">
+            <div class="filter-row">
+              <input class="filter-input" id="f-search" placeholder="代码/名称/关键词" aria-label="搜索代码名称备注">
+              <select class="filter-select" id="f-signal" aria-label="信号">
+                <option value="">全部信号</option><option>买入</option><option>持有</option><option>卖出</option>
+              </select>
+              <input class="filter-input narrow" id="f-min-score" type="number" min="0" step="any" placeholder="最低评分" aria-label="最低评分">
+              <select class="filter-select" id="f-prompt" aria-label="提示词版本"><option value="">全部版本</option></select>
+              <select class="filter-select" id="f-batch" aria-label="批次" title="只看某一批的报告（可接着「保存为清单」或「导出CSV」）"><option value="">全部批次</option></select>
+              <select class="filter-select" id="f-status" aria-label="报告状态">
+                <option value="">全部状态</option>
+                <option value="completed">已完成</option>
+                <option value="failed">失败</option>
+                <option value="pending">排队中</option>
+                <option value="running">进行中</option>
+                <option value="cancelled">已取消</option>
+              </select>
+              <label class="filter-date-label"><span class="muted small">日起</span>
+                <input class="filter-input narrow" id="f-date-from" type="date" lang="zh-CN" title="报告日起（上海自然日）" aria-label="报告日起">
+              </label>
+              <label class="filter-date-label"><span class="muted small">日止</span>
+                <input class="filter-input narrow" id="f-date-to" type="date" lang="zh-CN" title="报告日止（上海自然日）" aria-label="报告日止">
+              </label>
+              <button class="btn primary sm-btn" id="apply-filter-btn">筛选</button>
+              <button class="btn sm-btn" id="reset-filter-btn">重置</button>
+            </div>
+          </div>
+          <div class="report-table-scroll">
+            <table class="data-table" id="report-table">
+              <thead>
+                <tr>
+                  <th><input type="checkbox" id="report-select-all"></th>
+                  <th class="sortable" data-sort="stock_code">代码</th>
+                  <th class="sortable" data-sort="stock_name">名称</th>
+                  <th class="sortable" data-sort="signal">信号</th>
+                  <th class="sortable" data-sort="composite_score">评分</th>
+                  <th class="sortable" data-sort="confidence">置信</th>
+                  <th class="sortable" data-sort="prompt_version">版本</th>
+                  <th class="sortable" data-sort="ret30" title="自动回测：交易日持有 30 天">30日</th>
+                  <th class="sortable" data-sort="generated_at">时间</th>
+                  <th>状态</th>
+                </tr>
+              </thead>
+              <tbody id="report-tbody"></tbody>
+            </table>
+            <div id="report-empty" class="empty-state">暂无报告，执行分析后显示</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Report reader -->
+    <div id="report-reader" class="report-reader hidden">
+      <div class="reader-head">
+        <div>
+          <div class="reader-title" id="reader-title">点击报告查看详情</div>
+          <div class="reader-meta" id="reader-meta"></div>
+        </div>
+        <button class="icon-btn" id="close-reader-btn">✕</button>
+      </div>
+      <div class="reader-badges" id="reader-badges"></div>
+      <div class="note-actions" style="margin:8px 0 10px">
+        <button class="btn sm-btn" id="reader-show-report-btn">查看报告</button>
+        <button class="btn sm-btn" id="reader-show-market-btn">查看行情</button>
+      </div>
+      <div class="reader-body" id="reader-body">
+        <div class="reader-placeholder">点击报告行查看全文</div>
+      </div>
+      <div class="reader-note">
+        <label class="note-label" for="report-note">备注</label>
+        <textarea id="report-note" rows="3" placeholder="记录分析笔记…" aria-label="报告备注"></textarea>
+        <div class="note-actions">
+          <button class="btn primary sm-btn" id="save-note-btn">保存备注</button>
+          <button class="btn danger sm-btn" id="delete-report-btn">删除报告</button>
+        </div>
+      </div>
+      <div class="reader-backtests">
+        <div class="reader-sub-head">
+          <span>回测结果</span>
+          <button class="sm-btn" id="reader-run-bt-btn">手动回测</button>
+        </div>
+        <div id="reader-backtests"></div>
+        <div id="reader-bt-form" class="bt-mini-form hidden">
+          <select id="rbt-type" aria-label="持有模式" title="持有模式">
+            <option value="trading">交易日</option>
+            <option value="workday">工作日</option>
+            <option value="calendar">自然日</option>
+            <option value="fixed">指定日期卖出</option>
+          </select>
+          <input id="rbt-buy-date" type="date" lang="zh-CN" aria-label="买入日期" title="买入日期；留空为截止日之后第一个交易日开盘（与自动回测同口径）">
+          <input id="rbt-exit-date" type="date" lang="zh-CN" aria-label="固定卖出日" title="固定卖出日期（留空则按持有规则）">
+          <input id="rbt-days" type="number" value="30" min="1" max="365" style="width:60px" aria-label="持有天数">
+          <button class="btn primary sm-btn" id="rbt-submit-btn">执行</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 3 — 收益回测台 -->
+  <div id="page-backtest" class="page">
+    <div class="backtest-layout">
+      <section class="card bt-input-card">
+        <div class="bt-step-head">
+          <h3><span class="step-no">1</span>选股</h3>
+          <span class="muted small">买入标的由当前数据源勾选决定</span>
+        </div>
+        <div class="bt-source-tabs" id="bt-source-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-bt-src="db" role="tab">报告库</button>
+          <button type="button" class="tab-btn" data-bt-src="list" role="tab">股票清单</button>
+          <button type="button" class="tab-btn" data-bt-src="csv" role="tab">CSV</button>
+        </div>
+        <div id="bt-src-list" class="hidden">
+          <div class="bt-filter-row">
+            <select id="bt-list-select" aria-label="股票清单" style="flex:1;min-width:160px">
+              <option value="">-- 选择股票清单 --</option>
+            </select>
+            <button type="button" class="btn primary" id="bt-list-load-btn">载入</button>
+          </div>
+          <p class="muted bt-helper">不依赖 AI 报告，直接按股票回测：须在右侧填「买入日期」，按当天（休市取之后首个交易日）开盘价买入。</p>
+          <div id="bt-list-preview"></div>
+        </div>
+        <div id="bt-src-db">
+          <div class="bt-filter-row">
+            <select id="bt-f-signal" aria-label="信号"><option value="">全部信号</option><option>买入</option><option>持有</option><option>卖出</option></select>
+            <input id="bt-f-min-score" type="number" min="0" step="any" placeholder="最低评分" class="filter-input narrow" aria-label="最低评分">
+            <select id="bt-f-prompt" aria-label="提示词版本"><option value="">全部版本</option></select>
+            <select id="bt-f-status" aria-label="报告状态">
+              <option value="">全部状态</option>
+              <option value="completed">已完成</option>
+              <option value="failed">失败</option>
+              <option value="pending">排队中</option>
+              <option value="running">进行中</option>
+              <option value="cancelled">已取消</option>
+            </select>
+          </div>
+          <div class="bt-filter-row">
+            <label class="filter-date-label"><span class="muted small">日起</span>
+              <input id="bt-f-date-from" type="date" class="filter-input" lang="zh-CN" title="报告日起（上海自然日）" aria-label="报告日起">
+            </label>
+            <label class="filter-date-label"><span class="muted small">日止</span>
+              <input id="bt-f-date-to" type="date" class="filter-input" lang="zh-CN" title="报告日止（上海自然日）" aria-label="报告日止">
+            </label>
+            <button type="button" class="btn primary" id="bt-load-btn">加载报告</button>
+          </div>
+          <input id="bt-search" class="filter-input bt-search" placeholder="过滤已加载的代码/名称…" aria-label="过滤代码/名称">
+          <div class="bt-report-table-wrap" id="bt-report-list">
+            <table class="data-table" id="bt-report-table">
+              <thead>
+                <tr>
+                  <th style="width:36px"><input type="checkbox" id="bt-select-all-visible"></th>
+                  <th class="sortable" data-bt-sort="stock_code">代码</th>
+                  <th class="sortable" data-bt-sort="stock_name">名称</th>
+                  <th class="sortable" data-bt-sort="signal">信号</th>
+                  <th class="sortable num" data-bt-sort="composite_score">评分</th>
+                </tr>
+              </thead>
+              <tbody id="bt-report-tbody">
+                <tr><td colspan="5" class="muted center">点击「加载报告」后显示</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="bt-sel-info">
+            <span id="bt-sel-count">0 条已选</span>
+            <button class="sm-btn" id="bt-buy-only-btn">仅勾选买入</button>
+            <button class="sm-btn" id="bt-clear-sel-btn">取消全选</button>
+          </div>
+        </div>
+        <div id="bt-src-csv" class="hidden">
+          <div class="dropzone bt-dropzone" id="bt-dropzone">
+            <div class="dropzone-title">拖放 CSV 到此处，或 <label class="link-like" style="cursor:pointer">选择文件<input type="file" id="bt-file-input" accept=".csv,.txt" style="display:none"></label></div>
+          </div>
+          <details class="bt-helper-details">
+            <summary class="muted small">CSV 怎么匹配报告？</summary>
+            <p class="muted bt-helper">表头需含「代码」列；统一清单的「名称」「信号」「评分」「置信」「版本」「时间」「状态」「报告编号」「备注」都会读入，可选追加「仓位」列。有报告编号用该报告；否则按代码匹配同信号的最新已完成报告（失败/进行中不占用）。仍无匹配则按代码回测，须填「买入日期」。</p>
+          </details>
+          <textarea id="bt-csv-text" rows="4" aria-label="回测CSV文本" placeholder="代码,名称,评分&#10;600519,贵州茅台,85"></textarea>
+          <button class="btn primary" style="margin-top:6px" id="bt-parse-csv-btn">解析 CSV</button>
+          <div id="bt-csv-preview"></div>
+        </div>
+
+        <div class="bt-step-head bt-step-gap">
+          <h3><span class="step-no">2</span>仓位</h3>
+          <select id="bt-weight-mode" class="bt-weight-mode" aria-label="权重模式">
+            <option value="equal" selected>等权（均分仓位）</option>
+            <option value="score">评分加权</option>
+            <option value="custom">自定义仓位（按比例）</option>
+          </select>
+        </div>
+        <div id="bt-weight-panel" class="bt-weight-panel" aria-label="仓位分配"></div>
+      </section>
+
+      <section class="card bt-results-card">
+        <div class="bt-config">
+          <div class="bt-step-head">
+            <h3><span class="step-no">3</span>参数</h3>
+            <span class="muted small" title="个股价格为前复权（含分红送转）；含报告时买入价为截止日后首个交易日开盘价，纯代码须填买入日。基准支持 HS300 / 沪深300 / 000300、上证指数、上证50、中证500、中证1000、科创50、深证成指、创业板指，或带 sh/sz 前缀的指数代码。">ⓘ 口径说明</span>
+          </div>
+          <div class="bt-config-grid">
+            <div class="config-row">
+              <label for="bt-buy-date">买入日期</label>
+              <input id="bt-buy-date" type="date" lang="zh-CN" aria-label="买入日期" title="含报告时可留空：按各报告截止日后首个交易日开盘买入">
+            </div>
+            <div class="config-row">
+              <label for="bt-mode">持有模式</label>
+              <select id="bt-mode" aria-label="持有模式">
+                <option value="trading">N 个交易日</option>
+                <option value="workday">N 个工作日</option>
+                <option value="calendar">N 个自然日</option>
+                <option value="fixed">指定日期卖出</option>
+              </select>
+            </div>
+            <div class="config-row" id="bt-n-days-row">
+              <label for="bt-n-days">持有天数</label>
+              <input id="bt-n-days" type="number" value="30" min="1" max="365" aria-label="持有天数">
+            </div>
+            <div class="config-row" id="bt-exit-row">
+              <label for="bt-exit-date">固定卖出日</label>
+              <input id="bt-exit-date" type="date" lang="zh-CN" aria-label="固定卖出日">
+            </div>
+            <div class="config-row">
+              <label for="bt-capital">初始资金(元)</label>
+              <input id="bt-capital" type="number" value="100000" min="10000" step="10000" aria-label="初始资金">
+            </div>
+            <div class="config-row">
+              <label for="bt-benchmark-code">基准代码</label>
+              <input id="bt-benchmark-code" type="text" value="HS300" placeholder="HS300 / 中证500 / 上证指数" aria-label="基准代码">
+            </div>
+            <div class="config-row">
+              <label for="bt-granularity">曲线密度</label>
+              <select id="bt-granularity" aria-label="曲线密度" title="自动：半年内逐日、两年内按周、更长按月；回撤与收益始终按逐日计算">
+                <option value="auto" selected>自动（按跨度）</option>
+                <option value="day">逐日</option>
+                <option value="week">每周</option>
+                <option value="month">每月</option>
+              </select>
+            </div>
+            <div class="bt-run-cell">
+              <button type="button" class="btn primary" id="run-bt-btn">执行回测</button>
+              <button type="button" class="btn" id="export-bt-btn">导出 CSV</button>
+            </div>
+          </div>
+        </div>
+        <div id="bt-progress" class="hidden bt-progress-block">
+          <div class="progress-bar-wrap">
+            <div class="progress-bar"><div id="bt-progress-bar"></div></div>
+            <span id="bt-progress-text"></span>
+            <button type="button" class="btn sm-btn" id="bt-stop-btn" disabled>停止</button>
+          </div>
+          <div id="bt-progress-detail" class="muted bt-progress-detail">
+            <div id="bt-progress-count"></div>
+            <div id="bt-progress-current"></div>
+          </div>
+        </div>
+        <div id="bt-summary" class="bt-summary stat-grid hidden"></div>
+        <div id="bt-chart-wrap" class="bt-chart-wrap hidden">
+          <div class="bt-chart-toolbar">
+            <div class="seg" id="bt-chart-mode" role="group" aria-label="曲线口径">
+              <button type="button" class="active" data-chart-mode="value">资金</button>
+              <button type="button" data-chart-mode="return">收益率%</button>
+            </div>
+            <span id="bt-chart-meta" class="muted small"></span>
+          </div>
+          <div class="bt-chart-canvas" style="position:relative;height:clamp(260px,38vh,380px)">
+            <canvas id="bt-chart"></canvas>
+          </div>
+          <div id="bt-chart-fallback" class="empty-state hidden">图表库未加载（可能离线），数据见下方明细表</div>
+        </div>
+        <div id="bt-detail" class="bt-detail"></div>
+        <div id="bt-empty" class="empty-state">选择数据源并执行回测后显示结果</div>
+      </section>
+    </div>
+  </div>
+
+</div><!-- #app -->
+
+<!-- MODALS -->
+
+<!-- Smart Import Modal -->
+<div id="modal-import" class="modal-overlay hidden">
+  <div class="modal-box wide">
+    <div class="modal-head">
+      <h3>导入股票</h3>
+      <button class="icon-btn" data-close-modal="modal-import">✕</button>
+    </div>
+    <div class="dropzone" id="import-dropzone">
+      <p>拖放 CSV / TXT / Excel 到此处，或 <label class="link-like" style="cursor:pointer">选择文件<input type="file" id="import-file-input" accept=".csv,.txt,.xlsx,.xls" style="display:none"></label>；也可直接在下方粘贴</p>
+    </div>
+    <p class="muted small" style="margin:8px 0">每行「代码,名称」（名称可省略），或带「代码 / 股票代码 / 证券代码」表头的清单 CSV（含本系统导出的结果文件）；支持中文逗号与 Tab。</p>
+    <p id="import-excel-hint" class="muted hidden" style="margin:0 0 8px"></p>
+    <textarea id="import-text" rows="9" aria-label="导入股票文本" placeholder="600519,贵州茅台&#10;601318,中国平安"></textarea>
+    <p id="import-parse-hint" class="muted small" style="margin-top:4px"></p>
+    <div class="modal-field" id="import-list-fields">
+      <label for="import-list-select">同时加入清单（可选）</label>
+      <div class="import-list-row">
+        <select id="import-list-select" aria-label="加入到已有清单">
+          <option value="">-- 不加入清单 --</option>
+        </select>
+        <span class="muted">或新建：</span>
+        <input id="import-list-name" placeholder="新清单名称" aria-label="新清单名称">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close-modal="modal-import">取消</button>
+      <button class="btn primary" id="do-import-btn">导入</button>
+    </div>
+  </div>
+</div>
+
+<!-- New List Modal -->
+<div id="modal-new-list" class="modal-overlay hidden">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>新建清单</h3>
+      <button class="icon-btn" data-close-modal="modal-new-list">✕</button>
+    </div>
+    <label for="new-list-name">清单名称</label>
+    <input id="new-list-name" placeholder="例如: 高分买入候选" aria-label="清单名称">
+    <label for="new-list-desc">描述（可选）</label>
+    <input id="new-list-desc" placeholder="" aria-label="清单描述">
+    <div class="modal-foot">
+      <button class="btn" data-close-modal="modal-new-list">取消</button>
+      <button class="btn primary" id="do-new-list-btn">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add to List Modal -->
+<div id="modal-add-list" class="modal-overlay hidden">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>加入清单</h3>
+      <button class="icon-btn" data-close-modal="modal-add-list">✕</button>
+    </div>
+    <div id="add-list-options" style="max-height:220px;overflow-y:auto"></div>
+    <div class="modal-foot">
+      <button class="btn" data-close-modal="modal-add-list">取消</button>
+      <button class="btn primary" id="do-add-list-btn">确认加入</button>
+    </div>
+  </div>
+</div>
+
+<!-- Save as List Modal -->
+<div id="modal-save-list" class="modal-overlay hidden">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>另存为股票清单</h3>
+      <button class="icon-btn" data-close-modal="modal-save-list">✕</button>
+    </div>
+    <label for="save-list-name">清单名称</label>
+    <input id="save-list-name" placeholder="高分买入候选" aria-label="清单名称">
+    <p id="save-list-hint" class="muted small" style="margin-top:6px"></p>
+    <div class="modal-foot">
+      <button class="btn" data-close-modal="modal-save-list">取消</button>
+      <button class="btn primary" id="do-save-list-btn">保存</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- Prompt Manager Modal -->
+<div id="modal-prompts" class="modal-overlay hidden">
+  <div class="modal-box prompt-manager-box">
+    <div class="modal-head">
+      <h3>提示词版本管理</h3>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input class="filter-input" id="prompt-search" placeholder="搜索版本/名称…" style="width:180px" aria-label="搜索提示词">
+        <select id="prompt-status-filter" aria-label="提示词状态" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px">
+          <option value="">全部状态</option><option value="active">active</option>
+          <option value="draft">draft</option><option value="archived">archived</option>
+        </select>
+        <button class="btn primary sm-btn" id="new-prompt-in-modal-btn">+ 新建</button>
+        <button class="icon-btn" data-close-modal="modal-prompts">✕</button>
+      </div>
+    </div>
+    <div class="prompt-manager-layout">
+      <div class="prompt-manager-list-col">
+        <div id="prompt-manager-list"></div>
+      </div>
+      <div class="prompt-manager-editor-col">
+        <div id="prompt-editor-panel">
+          <div class="empty-state" style="padding:40px 0">选择左侧版本或点击新建</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer class="site-footer">
+  <span>© 2026 {{ app_author }} · {{ app_name }} · <a href="{{ app_repo_url }}" target="_blank" rel="noopener noreferrer">GitHub 仓库</a> · 仅供研究与学习，不构成投资建议</span>
+</footer>
+
+<div id="toast" class="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
