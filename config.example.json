@@ -1,0 +1,9 @@
+{
+  "_comment": "复制为 config.local.json 后填写。config.local.json 已被 .gitignore 忽略，切勿提交到 GitHub。",
+  "deepseek_api_key": "sk-your-deepseek-api-key",
+  "deepseek_base_url": "https://api.deepseek.com",
+  "deepseek_model": "deepseek-v4-pro",
+  "request_timeout_seconds": 300,
+  "max_concurrent_analysis": 4,
+  "max_concurrent_batch_workers": 2
+}

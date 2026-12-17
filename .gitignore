@@ -1,0 +1,27 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+.env
+.env.local
+.env.*
+!.env.example
+config.local.json
+config.*.local.json
+data/app.db
+data/demo/
+# 旧版目录（若本地仍有可手动清理）
+data/market_io/
+data/analysis_reports/
+# 按日落盘：data/YYYY-MM-DD/info/
+data/20??-??-??/
+*.log
+stock_fetcher_debug.log
+batch_results/
+.pytest_cache/
+_qa_tmp/
+.ai/
+.claude/
+.vscode/
