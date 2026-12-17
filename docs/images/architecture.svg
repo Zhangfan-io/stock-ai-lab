@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" font-family="'Segoe UI', 'Microsoft YaHei', Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#eef7f5"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="1" stop-color="#0f766e"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.10"/>
+    </filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="620" rx="22" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1198" height="618" rx="21" fill="none" stroke="#d7e5e2" stroke-width="2"/>
+  <text x="56" y="62" font-size="30" font-weight="700" fill="#0f172a">AI Stock Lab 架构总览</text>
+  <text x="56" y="90" font-size="15" fill="#64748b">提示词版本管理 · 批量 AI 研报 · 无未来信息行情 · 前复权组合回测</text>
+  <rect x="880" y="38" width="264" height="34" rx="17" fill="#ccfbf1" stroke="#5eead4"/>
+  <text x="1012" y="60" text-anchor="middle" font-size="13.5" font-weight="600" fill="#0f766e">Author · zhangfan · MIT</text>
+
+  <!-- Frontend -->
+  <g filter="url(#shadow)">
+    <rect x="56" y="140" width="300" height="300" rx="16" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <rect x="56" y="140" width="8" height="300" rx="4" fill="#14b8a6"/>
+  <text x="86" y="180" font-size="17" font-weight="700" fill="#0f172a">Web 工作台（原生 JS + Chart.js）</text>
+  <text x="86" y="218" font-size="14" font-weight="600" fill="#0f766e">① 股票列表管理台</text>
+  <text x="86" y="242" font-size="13" fill="#475569">导入股票 / 清单 / 最近信号评分 / 30 日收益</text>
+  <text x="86" y="282" font-size="14" font-weight="600" fill="#0f766e">② 股票批量分析台</text>
+  <text x="86" y="306" font-size="13" fill="#475569">提示词版本 / 批量任务 / 对照实验 / 成绩单</text>
+  <text x="86" y="346" font-size="14" font-weight="600" fill="#0f766e">③ 收益回测台</text>
+  <text x="86" y="370" font-size="13" fill="#475569">报告库 / 清单 / CSV → 等权 / 评分 / 自定义仓位</text>
+  <text x="86" y="394" font-size="13" fill="#475569">逐日净值 · 回撤 · 基准对照 · 自动抽稀</text>
+  <text x="86" y="422" font-size="12" fill="#64748b">页脚与导出文件带作者与仓库署名</text>
+
+  <!-- Backend -->
+  <g filter="url(#shadow)">
+    <rect x="430" y="140" width="330" height="300" rx="16" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <rect x="430" y="140" width="8" height="300" rx="4" fill="#0d9488"/>
+  <text x="460" y="180" font-size="17" font-weight="700" fill="#0f172a">FastAPI 单体后端</text>
+  <text x="460" y="214" font-size="13.5" fill="#334155">• 提示词版本：出过报告即锁定模板</text>
+  <text x="460" y="240" font-size="13.5" fill="#334155">• 批量分析：并发控制 / 停止 / 重跑失败</text>
+  <text x="460" y="266" font-size="13.5" fill="#334155">• 行情：前复权日线，多源回退 + 磁盘缓存</text>
+  <text x="460" y="292" font-size="13.5" fill="#334155">• 无未来信息：按截止日截断行情/财务/股东</text>
+  <text x="460" y="318" font-size="13.5" fill="#334155">• 回测：真实开盘价买入 + 基准指数对照</text>
+  <text x="460" y="344" font-size="13.5" fill="#334155">• 组合净值：逐日计算、回撤、年化、抽稀</text>
+  <text x="460" y="370" font-size="13.5" fill="#334155">• 成绩单：买入 30 日收益 + 95% 置信区间</text>
+  <text x="460" y="398" font-size="12.5" fill="#0f766e" font-weight="600">SQLite + SQLAlchemy · 本地 config.local.json 保存密钥</text>
+
+  <!-- External -->
+  <g filter="url(#shadow)">
+    <rect x="822" y="140" width="322" height="122" rx="16" fill="url(#teal)"/>
+  </g>
+  <text x="852" y="178" font-size="16" font-weight="700" fill="#ffffff">DeepSeek（OpenAI 兼容 SDK）</text>
+  <text x="852" y="206" font-size="13" fill="#d1fae5">按提示词模板生成结构化研报</text>
+  <text x="852" y="232" font-size="13" fill="#d1fae5">JSON 结论：信号 / 评分 / 置信度</text>
+
+  <g filter="url(#shadow)">
+    <rect x="822" y="292" width="322" height="148" rx="16" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <rect x="822" y="292" width="8" height="148" rx="4" fill="#3b82f6"/>
+  <text x="852" y="328" font-size="16" font-weight="700" fill="#0f172a">AkShare 行情数据源</text>
+  <text x="852" y="356" font-size="13" fill="#334155">日线：新浪 / 腾讯前复权（东财兜底）</text>
+  <text x="852" y="382" font-size="13" fill="#334155">指数：沪深 300 / 中证 500 等</text>
+  <text x="852" y="408" font-size="13" fill="#334155">送 AI：估值表 / 财务指标 / 十大股东</text>
+
+  <!-- Arrows -->
+  <path d="M356 290 L430 290" fill="none" stroke="#64748b" stroke-width="2.4" marker-end="url(#arrow)"/>
+  <path d="M430 260 L398 260 L398 230 L360 230" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+  <path d="M760 235 L822 200" fill="none" stroke="#64748b" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <path d="M760 330 L822 355" fill="none" stroke="#64748b" stroke-width="2.2" marker-end="url(#arrow)"/>
+
+  <!-- Output -->
+  <g filter="url(#shadow)">
+    <rect x="56" y="476" width="1088" height="84" rx="16" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <rect x="56" y="476" width="8" height="84" rx="4" fill="#f59e0b"/>
+  <text x="86" y="510" font-size="15" font-weight="700" fill="#0f172a">输出物</text>
+  <text x="176" y="510" font-size="13.5" fill="#334155">归档文本 *_01_RAW.txt / *_02_POST.txt / *_03_AI_*.txt（末尾带 Author: zhangfan + 仓库地址）</text>
+  <text x="176" y="536" font-size="13.5" fill="#334155">统一 10 列清单 CSV · 批量快照 CSV · 回测导出 CSV · SQLite 报告库</text>
+
+  <text x="56" y="596" font-size="13" fill="#64748b">AI Stock Lab · 仅供研究与学习，不构成投资建议</text>
+  <text x="1144" y="596" text-anchor="end" font-size="13" font-weight="600" fill="#0f766e">github.com/Zhangfan-io/stock-ai-lab</text>
+</svg>
