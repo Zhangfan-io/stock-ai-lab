@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./config.local.json:/app/config.local.json:ro
+    environment:
+      APP_HOST: 0.0.0.0
+      APP_PORT: 8000
