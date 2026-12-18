@@ -16,7 +16,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, defer, joinedload
 
-from app.branding import DISCLAIMER
+from app.branding import BANNER_LINE, DISCLAIMER, LEGAL_LINE
 from app.config import get_settings
 from app.database import SessionLocal, get_db, init_schema
 from app.models import BatchJob as BatchJobModel
@@ -91,8 +91,8 @@ app = FastAPI(
     title=settings.app_name,
     description=(
         f"{settings.app_name} — AI 股票分析提示词回测与股票筛选系统。\n\n"
-        f"Author: {settings.app_author}  \n"
-        f"Repository: {settings.app_repo_url}  \n"
+        f"{BANNER_LINE}  \n"
+        f"{LEGAL_LINE}  \n"
         f"{DISCLAIMER}"
     ),
     version="1.0.0",

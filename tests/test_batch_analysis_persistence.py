@@ -183,7 +183,7 @@ def test_batch_persists_market_io_analysis_files_and_db(analysis_service, db_ses
         assert ana_p.read_text(encoding="utf-8") == with_attribution(r.raw_report or "")
         for p in (raw_p, proc_p, ana_p):
             txt = p.read_text(encoding="utf-8")
-            assert "Author: zhangfan" in txt
+            assert "Copyright (c) 2026 zhangfan" in txt
             assert "https://github.com/Zhangfan-io/stock-ai-lab" in txt
 
         # JSON 与库中 parsed_payload 一致（ fenced 块）

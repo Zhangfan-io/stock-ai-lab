@@ -81,7 +81,7 @@
   </g>
   <rect x="56" y="476" width="8" height="84" rx="4" fill="#f59e0b"/>
   <text x="86" y="510" font-size="15" font-weight="700" fill="#0f172a">输出物</text>
-  <text x="176" y="510" font-size="13.5" fill="#334155">归档文本 *_01_RAW.txt / *_02_POST.txt / *_03_AI_*.txt（末尾带 Author: zhangfan + 仓库地址）</text>
+  <text x="176" y="510" font-size="13.5" fill="#334155">归档文本 *_01_RAW.txt / *_02_POST.txt / *_03_AI_*.txt（末尾带 Copyright (c) 2026 zhangfan · MIT + 仓库地址）</text>
   <text x="176" y="536" font-size="13.5" fill="#334155">统一 10 列清单 CSV · 批量快照 CSV · 回测导出 CSV · SQLite 报告库</text>
 
   <text x="56" y="596" font-size="13" fill="#64748b">AI Stock Lab · 仅供研究与学习，不构成投资建议</text>

@@ -388,7 +388,7 @@ def test_write_market_io_under_project_data_market_io(tmp_path, monkeypatch):
     assert ai_path.name.endswith("_03_AI_088分.txt")
     ai_text = ai_path.read_text(encoding="utf-8")
     assert ai_text.startswith("AI_FULL\n")
-    assert "Author: zhangfan" in ai_text
+    assert "Copyright (c) 2026 zhangfan" in ai_text
     assert "https://github.com/Zhangfan-io/stock-ai-lab" in ai_text
 
 
